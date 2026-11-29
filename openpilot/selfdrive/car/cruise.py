@@ -131,7 +131,7 @@ class VCruiseHelper:
       # it up to ours), so land on the camera's grid: nearest multiple of 5.
       v_set = int(v_release / GAS_SET_SPEED_STEP + 0.5) * GAS_SET_SPEED_STEP
       if self.v_cruise_initialized and v_release > self.v_cruise_kph + GAS_SET_SPEED_MARGIN and v_set > self.v_cruise_kph:
-        self.v_cruise_kph = float(np.clip(v_set, V_CRUISE_MIN, V_CRUISE_MAX))
+        self.v_cruise_kph = float(np.clip(v_set, self.v_cruise_min, V_CRUISE_MAX))
         self.v_cruise_cluster_kph = self.v_cruise_kph
 
   def _update_v_cruise_non_pcm(self, CS, enabled, is_metric):
@@ -179,7 +179,8 @@ class VCruiseHelper:
       self.v_cruise_kph += v_cruise_delta * CRUISE_INTERVAL_SIGN[button_type]
 
     # If set is pressed while overriding, clip cruise speed to minimum of vEgo
-    if CS.gasPressed and button_type in (ButtonType.decelCruise, ButtonType.setCruise):
+    # Not on GWM: there the wheel DOWN is the camera's -5 step even on the gas, and jumping to vEgo split them (Neon S3)
+    if CS.gasPressed and button_type in (ButtonType.decelCruise, ButtonType.setCruise) and not self.gas_set_speed:
       self.v_cruise_kph = max(self.v_cruise_kph, CS.vEgo * CV.MS_TO_KPH)
 
     self.v_cruise_kph = np.clip(round(self.v_cruise_kph, 1), self.v_cruise_min, V_CRUISE_MAX)
@@ -213,10 +214,12 @@ class VCruiseHelper:
     def _from_vego() -> int:
       return int(round(np.clip(CS.vEgo * CV.MS_TO_KPH, initial, V_CRUISE_MAX)))
 
-    resume = any(b.type in (ButtonType.accelCruise, ButtonType.resumeCruise) for b in CS.buttonEvents)
+    # GWM engages only on the detent (setCruise): a wheel UP that happens to sit in the engage frame is not a resume,
+    # and resuming an old set speed while the camera engaged at the current one split them (Neon S2)
+    resume = any(b.type in (ButtonType.accelCruise, ButtonType.resumeCruise) for b in CS.buttonEvents) and not self.gas_set_speed
     last_ok = (
       self.v_cruise_kph_last != V_CRUISE_UNSET
-      and V_CRUISE_MIN <= self.v_cruise_kph_last <= V_CRUISE_MAX
+      and self.v_cruise_min <= self.v_cruise_kph_last <= V_CRUISE_MAX
     )
     if resume and last_ok:
       self.v_cruise_kph = self.v_cruise_kph_last
@@ -227,5 +230,11 @@ class VCruiseHelper:
     if (not self.v_cruise_initialized or self.v_cruise_kph > V_CRUISE_MAX
         or self.v_cruise_kph < self.v_cruise_min):
       self.v_cruise_kph = _from_vego()
+
+    if self.gas_set_speed:
+      # a wheel step still in flight (lat-only scroll right before the detent) must not move the fresh set speed: the
+      # camera engages at the current speed and never sees it (Neon S2)
+      for state in self.button_change_states.values():
+        state["enabled"] = False
 
     self.v_cruise_cluster_kph = self.v_cruise_kph
