@@ -35,6 +35,9 @@ LONG_ENGAGE_WINDOW = int(0.5 / DT_CTRL)
 # GWM: releasing the gas at least this much above the set speed makes the release speed the new set speed.
 GAS_SET_SPEED_MARGIN = 2  # kph
 GAS_SET_SPEED_STEP = 5  # kph, the GWM camera's set-speed grid
+# GWM MK4: the camera (whose set speed the cluster shows) never goes under 30 km/h. Engaging under ~30 km/h set 20 here
+# while the cluster showed 30, and every wheel step after kept the 10 km/h gap (routes 1f7/1f9).
+GWM_V_CRUISE_MIN = 30
 
 
 class VCruiseHelper:
@@ -48,6 +51,7 @@ class VCruiseHelper:
     self.lat_only_engage = uses_h6_mads(CP)
     self.set_press_frames = 0
     self.gas_set_speed = CP.brand == "gwm" and not CP.pcmCruise
+    self.v_cruise_min = GWM_V_CRUISE_MIN if self.gas_set_speed else V_CRUISE_MIN
     self.gas_override = False
 
   def should_initialize(self, CS, enabled: bool, enabled_prev: bool, long_active: bool, long_active_prev: bool) -> bool:
@@ -178,7 +182,7 @@ class VCruiseHelper:
     if CS.gasPressed and button_type in (ButtonType.decelCruise, ButtonType.setCruise):
       self.v_cruise_kph = max(self.v_cruise_kph, CS.vEgo * CV.MS_TO_KPH)
 
-    self.v_cruise_kph = np.clip(round(self.v_cruise_kph, 1), V_CRUISE_MIN, V_CRUISE_MAX)
+    self.v_cruise_kph = np.clip(round(self.v_cruise_kph, 1), self.v_cruise_min, V_CRUISE_MAX)
 
   def update_button_timers(self, CS, enabled):
     # increment timer for buttons still pressed
@@ -197,12 +201,12 @@ class VCruiseHelper:
     if self.CP.pcmCruise:
       return
 
-    # GWM MK4 (pcmCruise=False): always init set-speed from vEgo with a 20 kph floor.
+    # GWM MK4 (pcmCruise=False): always init set-speed from vEgo with the camera's 30 kph floor (GWM_V_CRUISE_MIN).
     # Stock openpilot uses 40 (chill) or 105 (experimental) as the *minimum* on engage —
     # with experimental mode that force-floors every city engage to 105 kph. OP_CRUISE
     # owns set-speed from the stalk, so neither floor is appropriate for GWM.
     if self.CP.brand == "gwm":
-      initial = 20
+      initial = self.v_cruise_min
     else:
       initial = V_CRUISE_INITIAL_EXPERIMENTAL_MODE if experimental_mode else V_CRUISE_INITIAL
 
@@ -221,7 +225,7 @@ class VCruiseHelper:
 
     # Hard guarantee: never leave engage with UNSET/255 (planner + cluster treat as uninit).
     if (not self.v_cruise_initialized or self.v_cruise_kph > V_CRUISE_MAX
-        or self.v_cruise_kph < V_CRUISE_MIN):
+        or self.v_cruise_kph < self.v_cruise_min):
       self.v_cruise_kph = _from_vego()
 
     self.v_cruise_cluster_kph = self.v_cruise_kph

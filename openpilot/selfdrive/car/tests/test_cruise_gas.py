@@ -121,3 +121,31 @@ def test_long_press_release_does_not_eat_the_other_buttons_step():
   sim.step(60, True, True, n=47)  # UP stepped +5 at timer 50
   sim.step(60, True, True, n=2)
   assert sim.step(60, True, True, buttons=((ButtonType.accelCruise, False),)) == 60  # UP ends (timer 54), DOWN due (timer 50): 65 - 5
+
+
+def _wheel_down(sim, kph):
+  # one wheel click: carstate stretches it into a 54-frame long press (one 5 km/h step)
+  sim.step(kph, True, True, buttons=[(ButtonType.decelCruise, True)])
+  sim.step(kph, True, True, n=53)
+  return sim.step(kph, True, True, buttons=[(ButtonType.decelCruise, False)])
+
+
+def test_engage_under_30_sets_the_camera_floor():
+  # routes 1f7/1f9: engaging at 14 km/h set 20 while the camera and the cluster showed 30
+  sim = CardSim(_cp())
+  assert _engaged_at(sim, 14) == 30
+
+
+def test_wheel_down_stops_at_the_camera_floor():
+  sim = CardSim(_cp())
+  assert _engaged_at(sim, 35) == 35
+  assert _wheel_down(sim, 35) == 30
+  assert _wheel_down(sim, 35) == 30
+
+
+def test_other_brands_keep_the_upstream_floor():
+  sim = CardSim(_cp(brand="toyota"))
+  assert _engaged_at(sim, 50) == 50
+  for _ in range(10):
+    _wheel_down(sim, 50)
+  assert sim.h.v_cruise_kph < 30
