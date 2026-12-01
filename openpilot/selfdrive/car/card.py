@@ -256,7 +256,8 @@ class Car:
     try:
       a_rx = int(self.CI.CS.eps_stock_values.get("A_RX_STEER_REQUESTED", A_RX_OBEYING))  # {} before the first update
       self.gwm_lat.update(lat_block_reason(enabled=CC.enabled, lat_active=CC.latActive, standstill=CS.standstill,
-                                           override_active=self.CI.CC.override_active, a_rx=a_rx))
+                                           override_active=self.CI.CC.override_active, a_rx=a_rx,
+                                           past_max=self.CI.CC.past_max, return_wait=self.CI.CC.return_wait))
       msg = messaging.new_message('gwmLatState')
       msg.valid = True
       gs = msg.gwmLatState

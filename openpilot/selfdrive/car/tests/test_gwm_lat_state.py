@@ -6,14 +6,16 @@ from openpilot.selfdrive.car.gwm_lat_state import (
   REASON_INACTIVE,
   REASON_NONE,
   REASON_STANDSTILL,
+  REASON_WHEEL_RETURNING,
+  REASON_WHEEL_PAST_MAX,
   GwmLatTracker,
   lat_block_reason,
 )
 
 
-def _reason(enabled=True, lat_active=True, standstill=False, override_active=False, a_rx=1):
+def _reason(enabled=True, lat_active=True, standstill=False, override_active=False, a_rx=1, past_max=False, return_wait=False):
   return lat_block_reason(enabled=enabled, lat_active=lat_active, standstill=standstill,
-                          override_active=override_active, a_rx=a_rx)
+                          override_active=override_active, a_rx=a_rx, past_max=past_max, return_wait=return_wait)
 
 
 def test_reasons_match_the_log_schema():
@@ -30,6 +32,10 @@ def test_reason_priority():
   assert _reason(override_active=True, a_rx=2) == REASON_DRIVER_OVERRIDE
   assert _reason(a_rx=2) == REASON_EPS_NOT_OBEYING
   assert _reason(a_rx=0) == REASON_EPS_NOT_OBEYING
+  # the carcontroller left the wheel idle on purpose: an EPS not obeying is expected then
+  assert _reason(past_max=True, a_rx=2) == REASON_WHEEL_PAST_MAX
+  assert _reason(override_active=True, return_wait=True, a_rx=2) == REASON_WHEEL_RETURNING
+  assert _reason(override_active=True, past_max=True) == REASON_DRIVER_OVERRIDE
 
 
 def test_tracker_counts_consecutive_frames_per_reason():

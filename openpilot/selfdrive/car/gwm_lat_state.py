@@ -13,18 +13,25 @@ REASON_DRIVER_OVERRIDE = "driverOverride"
 REASON_EPS_NOT_OBEYING = "epsNotObeying"
 REASON_STANDSTILL = "standstill"
 REASON_INACTIVE = "inactive"
-REASONS = (REASON_NONE, REASON_DRIVER_OVERRIDE, REASON_EPS_NOT_OBEYING, REASON_STANDSTILL, REASON_INACTIVE)
+REASON_WHEEL_PAST_MAX = "wheelPastMax"
+REASON_WHEEL_RETURNING = "wheelReturning"
+REASONS = (REASON_NONE, REASON_DRIVER_OVERRIDE, REASON_EPS_NOT_OBEYING, REASON_STANDSTILL, REASON_INACTIVE, REASON_WHEEL_PAST_MAX,
+           REASON_WHEEL_RETURNING)
 
 A_RX_OBEYING = 1
 
 
-def lat_block_reason(*, enabled: bool, lat_active: bool, standstill: bool, override_active: bool, a_rx: int) -> str:
+def lat_block_reason(*, enabled: bool, lat_active: bool, standstill: bool, override_active: bool, a_rx: int,
+                     past_max: bool = False, return_wait: bool = False) -> str:
   if not enabled:
     return REASON_NONE
   if not lat_active:
     return REASON_STANDSTILL if standstill else REASON_INACTIVE
+  # the carcontroller leaves the wheel idle (opendbc gwm/mk4_lat_latch.py), so the EPS not obeying is expected
   if override_active:
-    return REASON_DRIVER_OVERRIDE
+    return REASON_WHEEL_RETURNING if return_wait else REASON_DRIVER_OVERRIDE
+  if past_max:
+    return REASON_WHEEL_PAST_MAX
   if a_rx != A_RX_OBEYING:
     return REASON_EPS_NOT_OBEYING
   return REASON_NONE

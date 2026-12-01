@@ -18,7 +18,7 @@ def _car(eps_stock_values, override_active=False, mk4=True):
   c.gwm_lat = GwmLatTracker()
   c.gwm_pm = _Pm() if mk4 else None
   c.CI = SimpleNamespace(CS=SimpleNamespace(eps_stock_values=eps_stock_values),
-                         CC=SimpleNamespace(override_active=override_active))
+                         CC=SimpleNamespace(override_active=override_active, past_max=False, return_wait=False))
   return c
 
 
@@ -64,3 +64,17 @@ def test_publish_errors_never_escape():
 def test_nothing_published_off_mk4():
   c = _car({"A_RX_STEER_REQUESTED": 2}, mk4=False)
   c.publish_gwm_lat_state(*_cs_cc())  # gwm_pm is None: returns without touching anything
+
+
+def test_real_mk4_carcontroller_feeds_the_reason():
+  # the SimpleNamespace above hid a renamed carcontroller attribute: card's except swallowed an AttributeError every frame
+  from opendbc.car import gen_empty_fingerprint
+  from opendbc.car.gwm.interface import CarInterface
+  from opendbc.car.gwm.values import CAR
+  c = _car({})
+  c.CI = CarInterface(CarInterface.get_params(CAR.GWM_HAVAL_H6_MK4, gen_empty_fingerprint(), [], True, False, False))
+  c.CI.CS.eps_stock_values = {"A_RX_STEER_REQUESTED": 2}
+  c.CI.CC.lat_latch.override_active = True
+  c.CI.CC.lat_latch.return_wait = True
+  c.publish_gwm_lat_state(*_cs_cc())
+  assert str(c.gwm_pm.sent[-1][1].gwmLatState.reason) == "wheelReturning"
