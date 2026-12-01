@@ -18,7 +18,7 @@ def _car(eps_stock_values, override_active=False, mk4=True):
   c.gwm_lat = GwmLatTracker()
   c.gwm_pm = _Pm() if mk4 else None
   c.CI = SimpleNamespace(CS=SimpleNamespace(eps_stock_values=eps_stock_values),
-                         CC=SimpleNamespace(override_active=override_active, past_max=False, return_wait=False))
+                         CC=SimpleNamespace(override_active=override_active, return_wait=False))
   return c
 
 
