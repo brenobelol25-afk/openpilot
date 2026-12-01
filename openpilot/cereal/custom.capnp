@@ -65,7 +65,7 @@ struct GwmLatState @0xf35cc4560bbf6ec2 {
     epsNotObeying @2;           # EPS not granting angle authority (A_RX != 1)
     standstill @3;              # latActive off at a stop, expected
     inactive @4;                # engaged but latActive off for another reason
-    wheelPastMax @5;            # carcontroller leaves the wheel idle past 330 deg (the 360 deg command clip)
+    wheelPastMax @5;            # carcontroller does not start holding a wheel past 330 deg (the 360 deg command clip)
     wheelReturning @6;          # override over, waiting for the driver to hand the wheel back near center (<= 30 deg, still)
   }
 }
