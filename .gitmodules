@@ -4,8 +4,8 @@
   branch = mk4-scc-v
 [submodule "opendbc"]
   path = opendbc_repo
-  url = https://github.com/elmarculino/opendbc.git
-  branch = mk4-scc-v
+  url = https://github.com/brenobelol25-afk/opendbc.git
+  branch = h6-flex-v1
 [submodule "msgq"]
   path = msgq_repo
   url = ../../commaai/msgq.git
