@@ -2,9 +2,10 @@
 
 Driver rules (one gesture, one meaning, no hidden state):
   stalk UP        -> off (both). Handled as buttonCancel outside this helper.
-  detent DOWN     -> steering + ACC (engages, or re-arms ACC when steering is already on).
+  detent DOWN x2  -> steering (+ ACC). h6-flex-v3: a single detent pull is left to the car's stock ACC
+                     (opendbc mk4_stalk.update_mk4_double_pull); the second pull within 1 s engages.
   gentle DOWN     -> steering only. Drops ACC if it was on. Never disengages.
-  brake / regen   -> drops ACC, keeps steering.
+  brake / regen   -> h6-flex-v3: off (both), via pedalPressed in selfdrived (was: drop ACC, keep steering).
 """
 from opendbc.car.structs import car
 from openpilot.common.realtime import DT_CTRL

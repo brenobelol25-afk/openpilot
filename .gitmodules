@@ -5,7 +5,7 @@
 [submodule "opendbc"]
   path = opendbc_repo
   url = https://github.com/brenobelol25-afk/opendbc.git
-  branch = h6-flex-v2
+  branch = h6-flex-v3
 [submodule "msgq"]
   path = msgq_repo
   url = ../../commaai/msgq.git

@@ -257,7 +257,7 @@ class SelfdriveD:
           self.events.add(EventName.pcmEnable)
 
       # Disable on rising edge of accelerator or brake. Also disable on brake when speed > 0.
-      # H6 MK4: brake/regen cancel ACC only (MADS). Stalk UP still drops both.
+      # H6 MK4 (h6-flex-v3): brake/regen disengage everything, like stock openpilot. Stalk UP too.
       user_brake = (CS.brakePressed and (not self.CS_prev.brakePressed or not CS.standstill)) or \
                    (CS.regenBraking and (not self.CS_prev.regenBraking or not CS.standstill))
       user_gas = CS.gasPressed and not self.CS_prev.gasPressed and self.disengage_on_accelerator
@@ -268,7 +268,10 @@ class SelfdriveD:
         self.mads.data_sample(self.sm['pandaStates'], self.enabled)
         if self.mads.mismatch:
           self.events.add(EventName.controlsMismatch)
-        if user_gas:
+        # h6-flex-v3: the brake turns everything off again (driver's choice, like stock openpilot / the
+        # Corolla). MADS-lite kept steering on through the pedal; pedalPressed is USER_DISABLE + NO_ENTRY,
+        # so it also blocks re-engaging while the brake is held and the car is moving.
+        if user_gas or user_brake:
           self.events.add(EventName.pedalPressed)
         lkas_tap = any(be.type == ButtonType.lkas and be.pressed for be in CS.buttonEvents)
         # off is stalk UP only (buttonCancel from the car events); MADS never cancels on its own
