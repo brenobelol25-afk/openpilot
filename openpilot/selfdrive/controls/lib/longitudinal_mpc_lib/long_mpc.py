@@ -53,15 +53,21 @@ T_IDXS_LST = [index_function(idx, max_val=MAX_T, max_idx=N) for idx in range(N+1
 T_IDXS = np.array(T_IDXS_LST)
 FCW_IDXS = T_IDXS < 5.0
 T_DIFFS = np.diff(T_IDXS, prepend=[0.])
-COMFORT_BRAKE = 2.5
+# h6-flex-v6: 2.5 -> 2.0. The desired gap contains (v_ego^2 - v_lead^2) / (2 * COMFORT_BRAKE), so a lower value
+# only lengthens the gap while closing in on a slower car (it cancels when following at the same speed).
+# Route 4962f57300: braking started at 28-43 m but 5 of 8 approaches ended at -2.3..-3.5 m/s^2 with this
+# camera-only lead. Starting earlier lets the same approach finish near -2 m/s^2.
+COMFORT_BRAKE = 2.0
 # h6-flex-v5: 6.0 -> 5.0. The H6 (camera-only, no front radar) stopped 4-6 m behind the lead on route
 # bc618b0ea3; the driver wanted it a little closer. Kept conservative because the distance is vision-only.
 STOP_DISTANCE = 5.0
 MIN_X_LEAD_FACTOR = 0.5
 
 def get_jerk_factor(personality=log.LongitudinalPersonality.standard):
+  # h6-flex-v6: on the H6 the personality only sets this reaction style (the gap comes from the wheel
+  # buttons), so relaxed gets a slightly smoother value than standard instead of being identical.
   if personality==log.LongitudinalPersonality.relaxed:
-    return 1.0
+    return 1.3
   elif personality==log.LongitudinalPersonality.standard:
     return 1.0
   elif personality==log.LongitudinalPersonality.aggressive:
@@ -309,8 +315,9 @@ class LongitudinalMpc:
     lead_xv = self.extrapolate_lead(x_lead, v_lead, a_lead, a_lead_tau)
     return lead_xv
 
-  def update(self, radarstate, personality=log.LongitudinalPersonality.standard):
-    t_follow = get_T_FOLLOW(personality)
+  def update(self, radarstate, personality=log.LongitudinalPersonality.standard, t_follow=None):
+    if t_follow is None:
+      t_follow = get_T_FOLLOW(personality)
 
     lead_xv_0 = self.process_lead(radarstate.leadOne)
     lead_xv_1 = self.process_lead(radarstate.leadTwo)

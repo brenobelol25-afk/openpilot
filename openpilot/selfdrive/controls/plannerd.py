@@ -5,6 +5,7 @@ from openpilot.common.realtime import Priority, config_realtime_process
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.controls.lib.ldw import LaneDepartureWarning
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner
+from openpilot.selfdrive.selfdrived.mads_h6 import uses_h6_mads
 import openpilot.cereal.messaging as messaging
 
 
@@ -19,8 +20,13 @@ def main():
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP)
   pm = messaging.PubMaster(['longitudinalPlan', 'sccvState', 'driverAssistance'])
-  sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'vehicleParameters', 'radarState', 'modelV2', 'selfdriveState'],
-                           poll='modelV2')
+  services = ['carControl', 'carState', 'controlsState', 'vehicleParameters', 'radarState', 'modelV2', 'selfdriveState']
+  # h6-flex-v6: madsState carries the wheel follow-distance level. It is informational, so it must
+  # never gate the planner's validity checks.
+  if uses_h6_mads(CP):
+    services.append('madsState')
+  sm = messaging.SubMaster(services, poll='modelV2', ignore_alive=['madsState'], ignore_avg_freq=['madsState'],
+                           ignore_valid=['madsState'])
 
   while True:
     sm.update()

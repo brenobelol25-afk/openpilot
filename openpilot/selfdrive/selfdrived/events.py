@@ -368,6 +368,13 @@ def longitudinal_maneuver_alert(CP: car.CarParams, CS: car.CarState, sm: messagi
 
 
 def personality_changed_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  # h6-flex-v6: on the H6 the wheel buttons step the follow distance, not the personality.
+  from openpilot.selfdrive.selfdrived.mads_h6 import uses_h6_mads, H6_FOLLOW_T, h6_clamp_follow
+  if uses_h6_mads(CP):
+    from openpilot.common.params import Params
+    level = h6_clamp_follow(Params().get("H6FollowLevel", return_default=True))
+    bars = "I" * (level + 1) + "." * (len(H6_FOLLOW_T) - level - 1)
+    return NormalPermanentAlert(f"Follow Distance: {bars}  ({H6_FOLLOW_T[level]:.2f} s)", duration=1.5)
   personality = str(personality).title()
   return NormalPermanentAlert(f"Driving Personality: {personality}", duration=1.5)
 

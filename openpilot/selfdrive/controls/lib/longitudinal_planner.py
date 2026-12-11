@@ -121,7 +121,12 @@ class LongitudinalPlanner:
 
     self.mpc.set_weights(prev_accel_constraint, personality=sm['selfdriveState'].personality)
     self.mpc.set_cur_state(self.v_desired_filter.x, self.output_a_target)
-    self.mpc.update(sm['radarState'], personality=sm['selfdriveState'].personality)
+    # h6-flex-v6: the wheel follow-distance level picks the time gap; the personality keeps only the jerk factor.
+    t_follow = None
+    if 'madsState' in sm.data and sm.recv_frame['madsState'] > 0:
+      from openpilot.selfdrive.selfdrived.mads_h6 import H6_FOLLOW_T, h6_clamp_follow
+      t_follow = H6_FOLLOW_T[h6_clamp_follow(sm['madsState'].followLevel)]
+    self.mpc.update(sm['radarState'], personality=sm['selfdriveState'].personality, t_follow=t_follow)
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)
     self.a_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.a_solution)

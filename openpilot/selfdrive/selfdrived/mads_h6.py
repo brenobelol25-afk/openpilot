@@ -113,3 +113,35 @@ class H6Mads:
     if not override_long:
       self.override_source = OVERRIDE_NONE
     return want_enable, override_long
+
+
+# h6-flex-v6: the wheel follow-distance buttons step the follow distance only; the driving personality
+# (Settings -> Toggles) now sets just the reaction style (jerk/accel-change cost). Levels are time gaps
+# in seconds, as upstream's get_T_FOLLOW. No wrap-around: + at the top or - at the bottom does nothing.
+H6_FOLLOW_T = (1.25, 1.45, 1.75, 2.1)
+H6_FOLLOW_DEFAULT = 1  # 1.45 s, upstream "standard"
+
+
+def h6_clamp_follow(level) -> int:
+  try:
+    level = int(level)
+  except (TypeError, ValueError):
+    return H6_FOLLOW_DEFAULT
+  return min(max(level, 0), len(H6_FOLLOW_T) - 1)
+
+
+def h6_step_follow(level: int, button_events) -> tuple[int, bool]:
+  """+ (gapAdjustCruise) = longer gap, - (altButton2) = shorter. Acts on release, like upstream."""
+  from opendbc.car.structs import car
+  BT = car.CarState.ButtonEvent.Type
+  new = level
+  for be in button_events:
+    if be.pressed:
+      continue
+    if be.type == BT.gapAdjustCruise:
+      new += 1
+    elif be.type == BT.altButton2:
+      new -= 1
+  new = h6_clamp_follow(new)
+  pressed = any((not be.pressed) and be.type in (BT.gapAdjustCruise, BT.altButton2) for be in button_events)
+  return new, pressed

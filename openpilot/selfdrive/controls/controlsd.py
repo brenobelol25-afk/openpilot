@@ -174,6 +174,9 @@ class Controls:
     hudControl.lanesVisible = CC.enabled
     hudControl.leadVisible = self.sm['longitudinalPlan'].hasLead
     hudControl.leadDistanceBars = self.sm['selfdriveState'].personality.raw + 1
+    if self.h6_mads and self.sm.recv_frame['madsState'] > 0:
+      # h6-flex-v6: the cluster dashes follow the wheel distance level (1..4), not the personality
+      hudControl.leadDistanceBars = int(self.sm['madsState'].followLevel) + 1
     hudControl.visualAlert = self.sm['selfdriveState'].alertHudVisual
 
     hudControl.rightLaneVisible = True

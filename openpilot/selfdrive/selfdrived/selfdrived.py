@@ -22,7 +22,7 @@ from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
-from openpilot.selfdrive.selfdrived.mads_h6 import H6Mads, uses_h6_mads
+from openpilot.selfdrive.selfdrived.mads_h6 import H6Mads, uses_h6_mads, h6_step_follow, h6_clamp_follow
 from openpilot.selfdrive.selfdrived.gwm_alert_sound import gwm_alert_sound
 
 from openpilot.common.version import get_build_metadata
@@ -134,6 +134,7 @@ class SelfdriveD:
     self.not_running_prev = None
     self.experimental_mode = False
     self.personality = self.params.get("LongitudinalPersonality", return_default=True)
+    self.h6_follow_level = h6_clamp_follow(self.params.get("H6FollowLevel", return_default=True))
     self.recalibrating_seen = False
     self.dm_lockout_set = False
     self.dm_uncertain_alerted = False
@@ -545,7 +546,16 @@ class SelfdriveD:
         self.events.add(EventName.modeldLagging)
 
     # Decrement personality on distance button press
-    if self.CP.openpilotLongitudinalControl:
+    # h6-flex-v6: on the H6 the wheel +/- buttons step the follow distance only (no wrap); the
+    # personality is left to the Settings menu. The personalityChanged alert shows the new distance.
+    if self.CP.openpilotLongitudinalControl and self.mads is not None:
+      new_level, pressed = h6_step_follow(self.h6_follow_level, CS.buttonEvents)
+      if pressed:
+        if new_level != self.h6_follow_level:
+          self.h6_follow_level = new_level
+          self.params.put('H6FollowLevel', new_level)
+        self.events.add(EventName.personalityChanged)
+    elif self.CP.openpilotLongitudinalControl:
       if any(not be.pressed and be.type == ButtonType.gapAdjustCruise for be in CS.buttonEvents):
         self.personality = (self.personality - 1) % 3
         self.params.put('LongitudinalPersonality', self.personality)
@@ -650,6 +660,7 @@ class SelfdriveD:
       ms.mismatch = self.mads.mismatch
       ms.mismatchFrames = min(self.mads.mismatch_counter, 0xFFFF)
       ms.accOnly = bool(self.enabled and self.h6_acc_only)  # h6-flex-v5: controlsd holds steering off
+      ms.followLevel = self.h6_follow_level  # h6-flex-v6: plannerd picks the time gap from this
       self.pm.send('madsState', mads_msg)
 
     # onroadEvents - logged every second or on change
