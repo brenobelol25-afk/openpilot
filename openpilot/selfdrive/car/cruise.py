@@ -105,6 +105,16 @@ class VCruiseHelper:
     if not enabled:
       return
 
+    # h6-flex-v5: on the H6 the car keeps its own set speed from the same wheel buttons (5 km/h steps,
+    # shown to the driver), even while openpilot drives the ACC. Our own button logic diverged from it
+    # (imperial 8 km/h steps: car 50 vs openpilot 64 on route bc618b0ea3, so it kept accelerating).
+    # Follow the car's number whenever it has one.
+    if uses_h6_mads(self.CP):
+      car_set_kph = CS.cruiseState.speed * CV.MS_TO_KPH
+      if V_CRUISE_MIN <= car_set_kph <= V_CRUISE_MAX:
+        self.v_cruise_kph = float(round(car_set_kph))
+        return
+
     long_press = False
     button_type = None
 

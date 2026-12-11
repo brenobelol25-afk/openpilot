@@ -140,7 +140,10 @@ class SelfdriveD:
     self.state_machine = StateMachine()
     self.rk = Ratekeeper(100, print_delay_threshold=None)
     self.mads = H6Mads() if uses_h6_mads(self.CP) else None
-    self.h6_last_mode: str | None = None  # h6-flex-v4: 'both' / 'lat' at the last engaged frame
+    self.h6_mode_now: str | None = None     # h6-flex-v5: 'both' / 'lat' / 'acc' while engaged
+    self.h6_resume_mode: str | None = None  # mode at the last disarm, restored by a stalk hold
+    self.h6_was_enabled = False
+    self.h6_acc_only = False
 
     # Determine startup event
     self.startup_event = EventName.startup if build_metadata.openpilot.comma_remote and build_metadata.tested_channel else EventName.startupMaster
@@ -269,21 +272,52 @@ class SelfdriveD:
         self.mads.data_sample(self.sm['pandaStates'], self.enabled)
         if self.mads.mismatch:
           self.events.add(EventName.controlsMismatch)
-        # remember the mode as it was BEFORE this frame: on the frame the brake disarms, mads.update would
-        # already have dropped long_enabled and we'd restore steering-only instead of steering + ACC
+        # h6-flex-v4/v5: resume memory. While engaged, track the current mode; on the frame we find openpilot
+        # off after being on, that mode becomes the one a stalk hold restores. Recorded BEFORE this frame's
+        # MADS update so a brake disarm restores 'both', not the steering-only state mads.update leaves.
         if self.enabled:
-          self.h6_last_mode = 'both' if self.mads.long_enabled else 'lat'
+          self.h6_mode_now = 'acc' if self.h6_acc_only else ('both' if self.mads.long_enabled else 'lat')
+        elif self.h6_was_enabled:
+          self.h6_resume_mode = self.h6_mode_now
+        self.h6_was_enabled = self.enabled
+        op_long = self.CP.openpilotLongitudinalControl
         lkas_tap = any(be.type == ButtonType.lkas and be.pressed for be in CS.buttonEvents)
         acc_enable = CS.buttonEnable
+        acc_only_req = False
+        # h6-flex-v5 (openpilot longitudinal / Alpha only): the stock ACC is blocked there, so the first detent
+        # pull (mainCruise from carstate) engages openpilot ACC with steering held off; the second pull within
+        # 1 s (setCruise -> buttonEnable) adds steering. With the stock ACC this pulse is ignored (v3/v4).
+        first_pull = op_long and any(be.type == ButtonType.mainCruise and be.pressed for be in CS.buttonEvents)
+        if first_pull and not self.enabled:
+          acc_enable = True
+          acc_only_req = True
+        if self.enabled and self.h6_acc_only and (CS.buttonEnable or lkas_tap):
+          self.h6_acc_only = False  # second pull = add steering; gentle = steering-only (MADS drops ACC)
         # h6-flex-v4: holding the stalk at the detent (resumeCruise) restores the mode from before the
-        # last disarm, like the car's own ACC resume: steering + ACC, steering only, or nothing extra if
-        # openpilot was off (the stock ACC resumes its speed on its own from the same stalk hold).
+        # last disarm, like the car's own ACC resume. v5: only if the panda still allows controls -- the panda
+        # disarms ~2 s after openpilot goes off, and a hold landing after that gave 'Controls Mismatch'
+        # (route 665091e51e 03:20). A fresh pull re-arms it.
         resume = any(be.type == ButtonType.resumeCruise and be.pressed for be in CS.buttonEvents)
-        if resume and not self.enabled:
-          if self.h6_last_mode == 'both':
-            acc_enable = True
-          elif self.h6_last_mode == 'lat':
-            lkas_tap = True
+        panda_allows = all(ps.controlsAllowed for ps in self.sm['pandaStates']
+                           if ps.safetyModel not in (SafetyModel.silent, SafetyModel.noOutput))
+        if resume and panda_allows:
+          if not self.enabled:
+            if self.h6_resume_mode == 'both':
+              acc_enable = True
+            elif self.h6_resume_mode == 'lat':
+              lkas_tap = True
+            elif self.h6_resume_mode == 'acc' and op_long:
+              acc_enable = True
+              acc_only_req = True
+          elif self.h6_acc_only and self.h6_resume_mode in ('both', 'lat'):
+            # Alpha: the hold's first pull already engaged ACC-only; the hold upgrades to the saved mode
+            self.h6_acc_only = False
+            if self.h6_resume_mode == 'lat':
+              lkas_tap = True  # MADS: steering only, drops ACC
+        if acc_only_req:
+          self.h6_acc_only = True
+        elif not self.enabled:
+          self.h6_acc_only = False
         # h6-flex-v3/v4: the brake turns everything off when steering + ACC are on (or are being engaged
         # now), like stock openpilot / the Corolla. In steering-only mode (gentle DOWN) the brake keeps
         # steering on. pedalPressed is USER_DISABLE + NO_ENTRY.
@@ -615,6 +649,7 @@ class SelfdriveD:
       ms.overrideSource = self.mads.override_source
       ms.mismatch = self.mads.mismatch
       ms.mismatchFrames = min(self.mads.mismatch_counter, 0xFFFF)
+      ms.accOnly = bool(self.enabled and self.h6_acc_only)  # h6-flex-v5: controlsd holds steering off
       self.pm.send('madsState', mads_msg)
 
     # onroadEvents - logged every second or on change

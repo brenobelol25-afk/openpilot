@@ -39,6 +39,7 @@ struct MadsState @0xaedffd8f31e7b55d {
   overrideSource @1 :OverrideSource;
   mismatch @2 :Bool;                # engaged with no panda allowing controls
   mismatchFrames @3 :UInt16;        # consecutive frames of that disagreement
+  accOnly @4 :Bool;                 # h6-flex-v5: openpilot ACC engaged with steering held off (Alpha, 1 pull)
 
   # Why longitudinal is overridden. The event raised for it is `gasPressedOverride`, reused for its
   # ET.OVERRIDE_LONGITUDINAL and empty alert -- without this field a brake-held override reads as
