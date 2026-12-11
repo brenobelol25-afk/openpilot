@@ -140,6 +140,7 @@ class SelfdriveD:
     self.state_machine = StateMachine()
     self.rk = Ratekeeper(100, print_delay_threshold=None)
     self.mads = H6Mads() if uses_h6_mads(self.CP) else None
+    self.h6_last_mode: str | None = None  # h6-flex-v4: 'both' / 'lat' at the last engaged frame
 
     # Determine startup event
     self.startup_event = EventName.startup if build_metadata.openpilot.comma_remote and build_metadata.tested_channel else EventName.startupMaster
@@ -268,18 +269,32 @@ class SelfdriveD:
         self.mads.data_sample(self.sm['pandaStates'], self.enabled)
         if self.mads.mismatch:
           self.events.add(EventName.controlsMismatch)
-        # h6-flex-v3: the brake turns everything off again (driver's choice, like stock openpilot / the
-        # Corolla). MADS-lite kept steering on through the pedal; pedalPressed is USER_DISABLE + NO_ENTRY,
-        # so it also blocks re-engaging while the brake is held and the car is moving.
-        if user_gas or user_brake:
-          self.events.add(EventName.pedalPressed)
+        # remember the mode as it was BEFORE this frame: on the frame the brake disarms, mads.update would
+        # already have dropped long_enabled and we'd restore steering-only instead of steering + ACC
+        if self.enabled:
+          self.h6_last_mode = 'both' if self.mads.long_enabled else 'lat'
         lkas_tap = any(be.type == ButtonType.lkas and be.pressed for be in CS.buttonEvents)
+        acc_enable = CS.buttonEnable
+        # h6-flex-v4: holding the stalk at the detent (resumeCruise) restores the mode from before the
+        # last disarm, like the car's own ACC resume: steering + ACC, steering only, or nothing extra if
+        # openpilot was off (the stock ACC resumes its speed on its own from the same stalk hold).
+        resume = any(be.type == ButtonType.resumeCruise and be.pressed for be in CS.buttonEvents)
+        if resume and not self.enabled:
+          if self.h6_last_mode == 'both':
+            acc_enable = True
+          elif self.h6_last_mode == 'lat':
+            lkas_tap = True
+        # h6-flex-v3/v4: the brake turns everything off when steering + ACC are on (or are being engaged
+        # now), like stock openpilot / the Corolla. In steering-only mode (gentle DOWN) the brake keeps
+        # steering on. pedalPressed is USER_DISABLE + NO_ENTRY.
+        if user_gas or (user_brake and ((self.enabled and self.mads.long_enabled) or acc_enable)):
+          self.events.add(EventName.pedalPressed)
         # off is stalk UP only (buttonCancel from the car events); MADS never cancels on its own
         want_enable, override_long = self.mads.update(
           engaged=self.enabled,
           user_brake=user_brake,
           lkas_tap=lkas_tap,
-          acc_enable=CS.buttonEnable,
+          acc_enable=acc_enable,
         )
         if want_enable:
           self.events.add(EventName.buttonEnable)
