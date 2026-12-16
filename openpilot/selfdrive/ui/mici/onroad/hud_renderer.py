@@ -93,6 +93,9 @@ class HudRenderer(Widget):
     self._set_speed_changed_time: float = 0
     self._personality = ''
     self._show_personality = False
+    self._overlay_title = ''  # what the personality slot shows: the personality or (H6 fork) the follow distance
+    self._overlay_sub = 'driving personality'
+    self._follow_level = -1
     self.speed: float = 0.0
     self.v_ego_cluster_seen: bool = False
     self._engaged: bool = False
@@ -145,7 +148,17 @@ class HudRenderer(Widget):
     if self._personality and personality != self._personality:
       self._set_speed_changed_time = rl.get_time()
       self._show_personality = True
+      self._overlay_title, self._overlay_sub = personality, 'driving personality'
     self._personality = personality
+    # H6 fork (h6-flex-v11): the wheel +/- buttons step the follow distance; 1.0 shows no alert for it on this
+    # device, so flash it in the same slot as the personality
+    if ui_state.received_since_started("madsState"):
+      level = int(sm['madsState'].followLevel)
+      if self._follow_level >= 0 and level != self._follow_level:
+        self._set_speed_changed_time = rl.get_time()
+        self._show_personality = True
+        self._overlay_title, self._overlay_sub = f"{level + 1}/4", "follow distance"
+      self._follow_level = level
     if not ui_state.received_since_started("carState"):
       self.is_cruise_set = False
       self.set_speed = SET_SPEED_NA
@@ -243,8 +256,8 @@ class HudRenderer(Widget):
     self._set_speed_alpha = max(alpha, personality_alpha)
 
     if personality_alpha > 1e-2:
-      _draw_text(self._font_bold, tr(self._personality), rl.Vector2(rect.x + 17, rect.y + 6), FONT_SIZES.personality, personality_alpha, rect)
-      _draw_text(self._font_semi_bold, tr("driving personality"), rl.Vector2(rect.x + 17, rect.y + 88), FONT_SIZES.max_speed, personality_alpha, rect)
+      _draw_text(self._font_bold, tr(self._overlay_title or self._personality), rl.Vector2(rect.x + 17, rect.y + 6), FONT_SIZES.personality, personality_alpha, rect)
+      _draw_text(self._font_semi_bold, tr(self._overlay_sub), rl.Vector2(rect.x + 17, rect.y + 88), FONT_SIZES.max_speed, personality_alpha, rect)
     if alpha < 1e-2:
       return
 

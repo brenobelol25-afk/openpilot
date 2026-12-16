@@ -76,6 +76,7 @@ class UIState:
         "vehicleParameters",
         "testJoystick",
         "rawAudioData",
+        "madsState",  # H6 fork: wheel follow-distance level for the HUD
       ]
     )
 
