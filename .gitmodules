@@ -1,11 +1,10 @@
 [submodule "panda"]
   path = panda
-  url = https://github.com/elmarculino/panda.git
-  branch = mk4-scc-v
+  url = ../../commaai/panda.git
 [submodule "opendbc"]
   path = opendbc_repo
   url = https://github.com/brenobelol25-afk/opendbc.git
-  branch = h6-flex-v9
+  branch = h6-flex-v10
 [submodule "msgq"]
   path = msgq_repo
   url = ../../commaai/msgq.git

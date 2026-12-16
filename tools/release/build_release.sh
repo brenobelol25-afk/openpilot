@@ -61,6 +61,8 @@ fi
 
 if [ -n "$INCLUDE_BIG_MODEL" ]; then
   test -f openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl
+  test -f openpilot/selfdrive/modeld/models/big_driving_warp_1344x760_tinygrad.pkl
+  test -f openpilot/selfdrive/modeld/models/big_driving_warp_1928x1208_tinygrad.pkl
 fi
 
 # Ensure no submodules in release
@@ -77,7 +79,7 @@ find . -name '*.o' -delete
 find . -name '*.os' -delete
 find . -name '*.pyc' -delete
 find . -name '__pycache__' -delete
-rm -rf .sconsign.dblite Jenkinsfile tools/release/
+rm -rf .sconsign.dblite tools/release/ alfred.toml
 rm -f openpilot/selfdrive/modeld/models/*.onnx*
 
 # Mark as prebuilt release

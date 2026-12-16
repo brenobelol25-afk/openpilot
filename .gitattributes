@@ -3,13 +3,58 @@
 # to move existing files into LFS:
 # git add --renormalize .
 *.onnx filter=lfs diff=lfs merge=lfs -text
-openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl filter=lfs diff=lfs merge=lfs -text
+openpilot/selfdrive/modeld/models/big_*_tinygrad.pkl filter=lfs diff=lfs merge=lfs -text
 *.svg filter=lfs diff=lfs merge=lfs -text
 *.png filter=lfs diff=lfs merge=lfs -text
 *.gif filter=lfs diff=lfs merge=lfs -text
 *.ttf filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
 *.wav filter=lfs diff=lfs merge=lfs -text
+*.npz filter=lfs diff=lfs merge=lfs -text
 
 openpilot/selfdrive/car/tests/test_models_segs.txt filter=lfs diff=lfs merge=lfs -text
 openpilot/common/hardware/comma/updater filter=lfs diff=lfs merge=lfs -text
+
+# h6-flex-v10: files new in openpilot 1.0 are stored as plain blobs in this fork (the GitHub LFS upload is not
+# available from where the fork is built); turn the LFS filter off for exactly these paths.
+openpilot/common/hardware/comma/updater -filter -diff -merge
+openpilot/selfdrive/assets/emoji.npz -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/longitudinal/car.png -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/longitudinal/distance_1.png -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/longitudinal/distance_2.png -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/longitudinal/distance_3.png -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/longitudinal/speed_dial.png -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/onroad/bookmark.png -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/onroad/bookmark_fill.png -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/onroad/driver_monitoring/eye.png -filter -diff -merge
+openpilot/selfdrive/assets/icons_mici/onroad/driver_monitoring/phone.png -filter -diff -merge
+openpilot/selfdrive/assets/sounds/critical_max.wav -filter -diff -merge
+openpilot/selfdrive/assets/sounds/dm_critical_max.wav -filter -diff -merge
+openpilot/selfdrive/assets/sounds/warning.wav -filter -diff -merge
+openpilot/selfdrive/assets/training/bg_finish.png -filter -diff -merge
+openpilot/selfdrive/assets/training/bg_welcome.png -filter -diff -merge
+openpilot/selfdrive/assets/training/check.png -filter -diff -merge
+openpilot/selfdrive/assets/training/chevron.png -filter -diff -merge
+openpilot/selfdrive/assets/training/cross.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_disengage.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_distracted.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_driver.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_engage.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_lane_change.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_lead.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_limited.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_max_speed.png -filter -diff -merge
+openpilot/selfdrive/assets/training/icon_path.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_alert.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_driver.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_driver_cam.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_lead.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_max_speed.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_path.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_pedal.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_set.png -filter -diff -merge
+openpilot/selfdrive/assets/training/photo_wheel.png -filter -diff -merge
+openpilot/selfdrive/modeld/models/big_driving_warp_1344x760_tinygrad.pkl -filter -diff -merge
+openpilot/selfdrive/modeld/models/big_driving_warp_1928x1208_tinygrad.pkl -filter -diff -merge
+openpilot/selfdrive/modeld/models/dmonitoring_model.onnx -filter -diff -merge
+openpilot/selfdrive/modeld/models/driving_supercombo.onnx -filter -diff -merge

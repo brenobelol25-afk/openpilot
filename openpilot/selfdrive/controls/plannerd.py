@@ -10,7 +10,7 @@ import openpilot.cereal.messaging as messaging
 
 
 def main():
-  config_realtime_process(5, Priority.CTRL_LOW)
+  config_realtime_process(6, Priority.CTRL_LOW)
 
   cloudlog.info("plannerd is waiting for CarParams")
   params = Params()
@@ -20,9 +20,9 @@ def main():
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP)
   pm = messaging.PubMaster(['longitudinalPlan', 'sccvState', 'driverAssistance'])
-  services = ['carControl', 'carState', 'controlsState', 'vehicleParameters', 'radarState', 'modelV2', 'selfdriveState']
-  # h6-flex-v6: madsState carries the wheel follow-distance level. It is informational, so it must
-  # never gate the planner's validity checks.
+  services = ['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState', 'vehicleParameters']
+  # h6-flex-v6: madsState carries the wheel follow-distance level (and v10: the autospeed toggle). It is
+  # informational, so it must never gate the planner's validity checks.
   if uses_h6_mads(CP):
     services.append('madsState')
   sm = messaging.SubMaster(services, poll='modelV2', ignore_alive=['madsState'], ignore_avg_freq=['madsState'],
