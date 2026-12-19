@@ -99,3 +99,27 @@ def test_other_brands_keep_upstream_behaviour():
   # (50 km/h: non-GWM brands floor the initial set speed at V_CRUISE_INITIAL = 40)
   sim = CardSim(_cp(brand="toyota"))
   assert _lat_only_then_detent(sim, lat_kph=50) == 50
+
+
+def _press(h, kind, kph=80, car_set=-1.):
+  for pressed in (True, False):
+    CS = car.CarState(vEgo=kph * CV.KPH_TO_MS, cruiseState={"available": True, "speed": car_set})
+    CS.buttonEvents = [ButtonEvent(type=kind, pressed=pressed)]
+    h.update_v_cruise(CS, True, is_metric=True)
+  return h.v_cruise_kph
+
+
+def test_buttons_still_work_when_camera_has_no_set_speed():
+  # h6-flex-v15: camera ACC in standby reports no set speed (-1); the wheel buttons must still step 5 km/h
+  h = VCruiseHelper(_cp())
+  h.v_cruise_kph = 90.
+  assert _press(h, ButtonType.accelCruise) == 95
+  assert _press(h, ButtonType.decelCruise) == 90
+  h.v_cruise_kph = 68.
+  assert _press(h, ButtonType.accelCruise) == 70
+
+
+def test_camera_set_speed_is_followed_when_present():
+  h = VCruiseHelper(_cp())
+  h.v_cruise_kph = 90.
+  assert _press(h, ButtonType.accelCruise, car_set=100 * CV.KPH_TO_MS) == 100

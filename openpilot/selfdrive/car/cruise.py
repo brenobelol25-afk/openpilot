@@ -144,7 +144,13 @@ class VCruiseHelper:
     if not self.button_change_states[button_type]["enabled"]:
       return
 
-    v_cruise_delta = v_cruise_delta * (5 if long_press else 1)
+    if uses_h6_mads(self.CP):
+      # h6-flex-v15: only reached when the car has no set speed of its own (camera ACC in standby). Step like the
+      # car does: 5 km/h per press, snapping to the 5 km/h grid (68 -> 70), so the number matches once it resumes.
+      v_cruise_delta = 5.
+      long_press = True
+    else:
+      v_cruise_delta = v_cruise_delta * (5 if long_press else 1)
     if long_press and self.v_cruise_kph % v_cruise_delta != 0:  # partial interval
       self.v_cruise_kph = CRUISE_NEAREST_FUNC[button_type](self.v_cruise_kph / v_cruise_delta) * v_cruise_delta
     else:
