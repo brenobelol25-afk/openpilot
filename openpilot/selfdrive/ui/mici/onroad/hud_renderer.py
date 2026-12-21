@@ -251,8 +251,13 @@ class HudRenderer(Widget):
     """Draw the MAX speed indicator box."""
     visible = 0 < rl.get_time() - self._set_speed_changed_time < SET_SPEED_PERSISTENCE and self._can_draw_top_icons
     engaged = 1 - self._status.weight(UIStatus.DISENGAGED)
-    alpha = self._set_speed_alpha_filter.update(visible and not self._show_personality) * engaged
-    personality_alpha = self._personality_alpha_filter.update(visible and self._show_personality)
+    # H6 fork (h6-flex-v16): keep MAX on screen the whole time a speed is set (upstream only flashes it after a
+    # change). The cluster can't be trusted to show it, so the comma screen is where the driver reads it. The
+    # follow-distance / personality flash still takes the slot for its few seconds after a button press.
+    show_overlay = visible and self._show_personality
+    always_set = self.is_cruise_set and self._can_draw_top_icons
+    alpha = self._set_speed_alpha_filter.update((visible or always_set) and not show_overlay) * engaged
+    personality_alpha = self._personality_alpha_filter.update(show_overlay)
     self._set_speed_alpha = max(alpha, personality_alpha)
 
     if personality_alpha > 1e-2:
