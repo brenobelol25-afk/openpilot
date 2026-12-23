@@ -13,6 +13,7 @@ from openpilot.common.swaglog import cloudlog
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.selfdrived.mads_h6 import uses_h6_mads
+from openpilot.selfdrive.controls.lib.h6_lane_center import H6LaneCenter
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
@@ -49,6 +50,7 @@ class Controls:
     self.steer_limited_by_safety = False
     self.curvature = 0.0
     self.desired_curvature = 0.0
+    self.h6_lane_center = H6LaneCenter()  # h6-flex-v19
 
     self.pose_calibrator = PoseCalibrator()
     self.calibrated_pose: Pose | None = None
@@ -130,6 +132,11 @@ class Controls:
       new_desired_curvature = self.sm['lateralManeuverPlan'].desiredCurvature if CC.latActive else self.curvature
     else:
       new_desired_curvature = model_v2.action.desiredCurvature if CC.latActive else self.curvature
+      if self.h6_mads:
+        # h6-flex-v19: small trim towards the lane centre (the 1.0 model settled the H6 ~15 cm left in town)
+        new_desired_curvature += self.h6_lane_center.update(
+          CC.latActive, CS.vEgo, model_v2.laneLines, model_v2.laneLineProbs, model_v2.action.desiredCurvature,
+          model_v2.meta.laneChangeState != LaneChangeState.off, CS.leftBlinker or CS.rightBlinker)
     self.desired_curvature, curvature_limited = clip_curvature(CS.vEgo, self.desired_curvature, new_desired_curvature, lp.roll)
     lat_delay = self.sm["lateralDelay"].lateralDelay + LAT_SMOOTH_SECONDS
 

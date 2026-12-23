@@ -1,0 +1,63 @@
+"""h6-flex-v19: gentle lane-centering trim for the Haval H6 port.
+
+With openpilot steering, the car sat 11-18 cm left of the lane centre in town (route e081295ed7, 11-61 km/h,
+both lane lines confident) while the same camera read ~0 cm when the driver drove -- so it is not the mount,
+it is where the 1.0 model + EPS settle. This adds a small curvature trim that pulls the car back towards the
+middle: a proportional part on the filtered offset plus a slow integral, capped to a lateral accel the driver
+can't feel (|curvature| <= 0.0012 rad/m, ~0.12 m/s2 at 36 km/h). It only acts on clear, straight-ish lanes,
+never during lane changes or with a blinker on, and bleeds off when the lines are lost.
+"""
+import numpy as np
+
+DT = 0.01                 # controlsd runs at 100 Hz
+T_CORRECT = 4.0           # s: time to close the offset
+KP = 0.5                  # share of the filtered offset applied directly
+KI = 0.10                 # 1/s: integral build-up
+I_MAX = 0.30              # m: max integral
+LEAK_TAU = 5.0            # s: integral bleed when the lanes are not usable
+FILTER_TAU = 1.0          # s
+MAX_CURV = 0.0012         # rad/m
+MIN_V, MAX_V = 3.0, 35.0  # m/s
+MIN_PROB = 0.7
+LANE_W = (2.6, 4.2)       # m
+MAX_PLAN_CURV = 0.02      # rad/m: leave real turns to the model
+
+
+class H6LaneCenter:
+  def __init__(self):
+    self.e_f = 0.0
+    self.i = 0.0
+    self.offset = 0.0  # last raw offset, for logging/tests (m, + = car left of centre)
+
+  def reset(self):
+    self.e_f = 0.0
+    self.i = 0.0
+
+  def _usable(self, lane_lines, probs, v_ego, plan_curv, lane_change, blinker):
+    if lane_change or blinker or not (MIN_V <= v_ego <= MAX_V) or abs(plan_curv) > MAX_PLAN_CURV:
+      return None
+    if len(lane_lines) < 3 or len(probs) < 3 or min(probs[1], probs[2]) < MIN_PROB:
+      return None
+    if len(lane_lines[1].y) == 0 or len(lane_lines[2].y) == 0:
+      return None
+    yl, yr = float(lane_lines[1].y[0]), float(lane_lines[2].y[0])
+    if not (LANE_W[0] <= yr - yl <= LANE_W[1]):
+      return None
+    return (yl + yr) / 2.0  # model y is + to the right: > 0 means the lane centre is right of the car
+
+  def update(self, lat_active, v_ego, lane_lines, probs, plan_curv, lane_change, blinker):
+    if not lat_active:
+      self.reset()
+      return 0.0
+    e = self._usable(lane_lines, probs, v_ego, plan_curv, lane_change, blinker)
+    if e is None:
+      self.e_f *= 1.0 - DT / FILTER_TAU
+      self.i *= 1.0 - DT / LEAK_TAU
+    else:
+      self.offset = e
+      self.e_f += (e - self.e_f) * DT / FILTER_TAU
+      self.i = float(np.clip(self.i + KI * self.e_f * DT, -I_MAX, I_MAX))
+    u = KP * self.e_f + self.i                      # metres to move right
+    v = max(v_ego, MIN_V)
+    curv = -2.0 * u / (T_CORRECT ** 2 * v ** 2)     # curvature + = left, so moving right is negative
+    return float(np.clip(curv, -MAX_CURV, MAX_CURV))
