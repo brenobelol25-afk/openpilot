@@ -30,18 +30,21 @@ class VisionState(IntEnum):
 ACTIVE_STATES = (VisionState.entering, VisionState.turning, VisionState.leaving)
 ENABLED_STATES = (VisionState.enabled, VisionState.overriding, *ACTIVE_STATES)
 
-_ENTERING_PRED_LAT_ACC_TH = 1.3
-_ABORT_ENTERING_PRED_LAT_ACC_TH = 1.1
-_TURNING_LAT_ACC_TH = 1.6
-_LEAVING_LAT_ACC_TH = 1.3
-_FINISH_LAT_ACC_TH = 1.1
-_A_LAT_REG_MAX = 2.0
+# h6-flex-v21: ~25% more lateral acceleration allowed than sunnypilot's stock values (1.3/1.1/1.6/1.3/1.1, 2.0,
+# decel BPs [1.3, 3.0] and [1.5, 2.3, 3.0]). Driver: "reduz muito, quero que reduza menos". Route ac05687abc
+# min 34/38: 65->44 and 100->75 km/h at only 1.9-2.4 m/s2 actual. With 2.5 the 100 km/h curve settles ~86.
+_ENTERING_PRED_LAT_ACC_TH = 1.7
+_ABORT_ENTERING_PRED_LAT_ACC_TH = 1.4
+_TURNING_LAT_ACC_TH = 2.0
+_LEAVING_LAT_ACC_TH = 1.7
+_FINISH_LAT_ACC_TH = 1.4
+_A_LAT_REG_MAX = 2.5
 _NO_OVERSHOOT_TIME_HORIZON = 4.0
 
 _ENTERING_SMOOTH_DECEL_V = [-0.2, -1.]
-_ENTERING_SMOOTH_DECEL_BP = [1.3, 3.]
+_ENTERING_SMOOTH_DECEL_BP = [1.7, 3.5]
 _TURNING_ACC_V = [0.5, 0., -0.4]
-_TURNING_ACC_BP = [1.5, 2.3, 3.]
+_TURNING_ACC_BP = [1.9, 2.8, 3.5]
 _LEAVING_ACC = 0.5
 
 
