@@ -30,21 +30,23 @@ class VisionState(IntEnum):
 ACTIVE_STATES = (VisionState.entering, VisionState.turning, VisionState.leaving)
 ENABLED_STATES = (VisionState.enabled, VisionState.overriding, *ACTIVE_STATES)
 
-# h6-flex-v21: ~25% more lateral acceleration allowed than sunnypilot's stock values (1.3/1.1/1.6/1.3/1.1, 2.0,
-# decel BPs [1.3, 3.0] and [1.5, 2.3, 3.0]). Driver: "reduz muito, quero que reduza menos". Route ac05687abc
-# min 34/38: 65->44 and 100->75 km/h at only 1.9-2.4 m/s2 actual. With 2.5 the 100 km/h curve settles ~86.
-_ENTERING_PRED_LAT_ACC_TH = 1.7
-_ABORT_ENTERING_PRED_LAT_ACC_TH = 1.4
-_TURNING_LAT_ACC_TH = 2.0
-_LEAVING_LAT_ACC_TH = 1.7
-_FINISH_LAT_ACC_TH = 1.4
-_A_LAT_REG_MAX = 2.5
+# h6-flex-v22: SCC-V only steps in for curves that really need it. sunnypilot's values (enter 1.3, target 2.0)
+# and v21's (1.7, 2.5) braked -0.3..-0.65 for ordinary bends -- route 0000000c had 14 interventions, several of
+# 0-1 s ("freando sem motivo"), at predicted 1.9-2.7 m/s2 with the actual lateral accel often under 1.5. Now: enter
+# at 2.4 predicted (must hold 0.5 s), aim for 3.0 m/s2 in the curve, and brake more gently on the way in.
+_ENTERING_PRED_LAT_ACC_TH = 2.4
+_ABORT_ENTERING_PRED_LAT_ACC_TH = 2.0
+_TURNING_LAT_ACC_TH = 2.6
+_LEAVING_LAT_ACC_TH = 2.2
+_FINISH_LAT_ACC_TH = 1.9
+_A_LAT_REG_MAX = 3.0
 _NO_OVERSHOOT_TIME_HORIZON = 4.0
+_ENTERING_HOLD_FRAMES = int(0.5 / DT_MDL)  # predicted lat accel must stay above the entry threshold this long
 
-_ENTERING_SMOOTH_DECEL_V = [-0.2, -1.]
-_ENTERING_SMOOTH_DECEL_BP = [1.7, 3.5]
+_ENTERING_SMOOTH_DECEL_V = [-0.1, -0.8]
+_ENTERING_SMOOTH_DECEL_BP = [2.4, 4.0]
 _TURNING_ACC_V = [0.5, 0., -0.4]
-_TURNING_ACC_BP = [1.9, 2.8, 3.5]
+_TURNING_ACC_BP = [2.6, 3.2, 3.8]
 _LEAVING_ACC = 0.5
 
 
@@ -72,6 +74,7 @@ class SmartCruiseControlVision:
     self.v_cruise_setpoint = 0.
 
     self.state = VisionState.disabled
+    self.entering_frames = 0
     self.current_lat_acc = 0.
     self.max_pred_lat_acc = 0.
 
@@ -145,6 +148,8 @@ class SmartCruiseControlVision:
       self.v_target = (_A_LAT_REG_MAX / max_curve) ** 0.5
 
   def _update_state_machine(self) -> tuple[bool, bool]:
+    if self.state != VisionState.enabled:
+      self.entering_frames = 0
     if self.state != VisionState.disabled:
       if not self.long_enabled or not self.enabled:
         self.state = VisionState.disabled
@@ -155,7 +160,11 @@ class SmartCruiseControlVision:
           if self.v_ego <= MIN_V:
             pass
           elif self.max_pred_lat_acc >= _ENTERING_PRED_LAT_ACC_TH:
-            self.state = VisionState.entering
+            self.entering_frames += 1
+            if self.entering_frames >= _ENTERING_HOLD_FRAMES:
+              self.state = VisionState.entering
+          else:
+            self.entering_frames = 0
         elif self.state == VisionState.overriding:
           # reached only when long_override just went False (the elif above catches it otherwise)
           self.state = VisionState.enabled

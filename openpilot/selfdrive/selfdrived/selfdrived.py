@@ -23,6 +23,7 @@ from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
 from openpilot.selfdrive.selfdrived.mads_h6 import H6Mads, uses_h6_mads, h6_step_follow, h6_clamp_follow
+H6_DROPOUT_BRAKE_WARN = -1.0  # m/s2: planned decel the car would no longer deliver (h6-flex-v22)
 from openpilot.selfdrive.selfdrived.gwm_alert_sound import gwm_alert_sound
 
 from openpilot.common.version import get_build_metadata
@@ -541,7 +542,12 @@ class SelfdriveD:
     stock_long_is_braking = self.enabled and not self.CP.openpilotLongitudinalControl and CS.aEgo < -1.25
     model_fcw = self.sm['modelV2'].meta.hardBrakePredicted and not CS.brakePressed and not stock_long_is_braking
     planner_fcw = self.sm['longitudinalPlan'].fcw and self.enabled
-    if (planner_fcw or model_fcw) and not self.CP.notCar:
+    # h6-flex-v22: the H6 camera's own ACC drops out by itself (~every 7 min, 1-18 s; carState.stockFcw is set by
+    # opendbc while it lasts) and the car then ignores openpilot's brake requests. Do not disengage (v21 did, and
+    # let go of the wheel mid-curve); warn "BRAKE!" only when openpilot is actually asking to brake meanwhile.
+    h6_brake_ignored = (self.mads is not None and CS.stockFcw and self.sm['carControl'].longActive and
+                        not CS.brakePressed and self.sm['longitudinalPlan'].aTarget < H6_DROPOUT_BRAKE_WARN)
+    if (planner_fcw or model_fcw or h6_brake_ignored) and not self.CP.notCar:
       self.events.add(EventName.fcw)
 
     # GPS checks

@@ -1,6 +1,8 @@
 import math
 from types import SimpleNamespace
 
+import pytest
+
 from openpilot.cereal import custom, log
 from openpilot.selfdrive.controls.lib.vision_turn_speed import (
   MIN_V,
@@ -17,6 +19,14 @@ LongitudinalPlanSource = log.LongitudinalPlan.LongitudinalPlanSource
 # m/s, not km/h: longitudinal_planner converts vCruise before handing it to SCC-V, and
 # V_TARGET_UNSET is inf precisely so a unit mix-up cannot hide inside min() (PR #2 review).
 V_CRUISE_MS = 30.0
+
+
+@pytest.fixture(autouse=True)
+def _immediate_entry(monkeypatch):
+  # h6-flex-v22 added a 0.5 s hold before `entering`; the state-machine tests below predate it and step once.
+  # test_entry_needs_a_sustained_prediction covers the hold itself.
+  import openpilot.selfdrive.controls.lib.vision_turn_speed as vts
+  monkeypatch.setattr(vts, "_ENTERING_HOLD_FRAMES", 1)
 
 
 def _sm(pred_lat_acc: float, n: int = 33, curvature: float = 0.0):
@@ -110,7 +120,7 @@ def test_missing_model_fields_do_not_raise():
 
 def _drive_into_turn(scc, v_ego):
   # enabled -> entering -> turning
-  sm = _sm(_ENTERING_PRED_LAT_ACC_TH + 0.5, curvature=0.02)
+  sm = _sm(_ENTERING_PRED_LAT_ACC_TH + 0.5, curvature=0.03)
   for _ in range(3):
     scc.update(sm, True, False, v_ego, 0.0, V_CRUISE_MS)
   assert scc.state == VisionState.turning
@@ -222,3 +232,31 @@ def test_output_v_target_never_lands_under_the_entry_gate():
   scc.v_target = 0.0
   scc.a_target = -1.0
   assert scc.get_v_target_from_control() == MIN_V
+
+
+def test_entry_needs_a_sustained_prediction(monkeypatch):
+  import openpilot.selfdrive.controls.lib.vision_turn_speed as vts
+  monkeypatch.setattr(vts, "_ENTERING_HOLD_FRAMES", 10)
+  scc = SmartCruiseControlVision(enabled=True)
+  v_ego = MIN_V + 5
+  hi, lo = _sm(_ENTERING_PRED_LAT_ACC_TH + 0.5), _sm(0.0)
+  scc.update(hi, True, False, v_ego, 0.0, V_CRUISE_MS)  # disabled -> enabled
+  # a blip shorter than the hold never brakes (route 0000000c: 0-1 s taps)
+  for _ in range(5):
+    scc.update(hi, True, False, v_ego, 0.0, V_CRUISE_MS)
+  scc.update(lo, True, False, v_ego, 0.0, V_CRUISE_MS)
+  for _ in range(5):
+    scc.update(hi, True, False, v_ego, 0.0, V_CRUISE_MS)
+  assert scc.state == VisionState.enabled
+  for _ in range(5):
+    scc.update(hi, True, False, v_ego, 0.0, V_CRUISE_MS)
+  assert scc.state == VisionState.entering
+
+
+def test_v22_lets_ordinary_bends_through():
+  # predicted 2.2 m/s2 braked under v20/v21; not any more
+  scc = SmartCruiseControlVision(enabled=True)
+  for _ in range(30):
+    scc.update(_sm(2.2), True, False, MIN_V + 10, 0.0, V_CRUISE_MS)
+  assert not scc.is_active
+

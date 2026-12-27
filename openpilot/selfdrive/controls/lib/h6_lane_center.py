@@ -6,14 +6,18 @@ it is where the 1.0 model + EPS settle. This adds a small curvature trim that pu
 middle: a proportional part on the filtered offset plus a slow integral, capped to a lateral accel the driver
 can't feel (|curvature| <= 0.0012 rad/m, ~0.12 m/s2 at 36 km/h). It only acts on clear, straight-ish lanes,
 never during lane changes or with a blinker on, and bleeds off when the lines are lost.
+
+h6-flex-v22: routes 0000000c/0000000d (v21) still sat +12 cm left on straights with openpilot vs +2 cm with the
+driver: the model steers back to its own spot against the trim, so the integral ran out. More integral room and
+a quicker correction; the curvature cap (what the driver could feel) is unchanged.
 """
 import numpy as np
 
 DT = 0.01                 # controlsd runs at 100 Hz
-T_CORRECT = 4.0           # s: time to close the offset
+T_CORRECT = 3.0           # s: time to close the offset (v22: 4.0 -> 3.0)
 KP = 0.5                  # share of the filtered offset applied directly
-KI = 0.10                 # 1/s: integral build-up
-I_MAX = 0.30              # m: max integral
+KI = 0.15                 # 1/s: integral build-up (v22: 0.10 -> 0.15)
+I_MAX = 0.60              # m: max integral (v22: 0.30 -> 0.60)
 LEAK_TAU = 5.0            # s: integral bleed when the lanes are not usable
 FILTER_TAU = 1.0          # s
 MAX_CURV = 0.0012         # rad/m
