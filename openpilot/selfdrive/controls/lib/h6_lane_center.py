@@ -7,6 +7,9 @@ middle: a proportional part on the filtered offset plus a slow integral, capped 
 can't feel (|curvature| <= 0.0012 rad/m, ~0.12 m/s2 at 36 km/h). It only acts on clear, straight-ish lanes,
 never during lane changes or with a blinker on, and bleeds off when the lines are lost.
 
+h6-flex-v23: SIGN FIX (see update()). Route 00000011 (v22): the trim sat at its cap pushing the wrong way, car up to
++59 cm left at 77 km/h (min 37-44, on the left line) and -30 cm right in town (min 33-36).
+
 h6-flex-v22: routes 0000000c/0000000d (v21) still sat +12 cm left on straights with openpilot vs +2 cm with the
 driver: the model steers back to its own spot against the trim, so the integral ran out. More integral room and
 a quicker correction; the curvature cap (what the driver could feel) is unchanged.
@@ -17,7 +20,7 @@ DT = 0.01                 # controlsd runs at 100 Hz
 T_CORRECT = 3.0           # s: time to close the offset (v22: 4.0 -> 3.0)
 KP = 0.5                  # share of the filtered offset applied directly
 KI = 0.15                 # 1/s: integral build-up (v22: 0.10 -> 0.15)
-I_MAX = 0.60              # m: max integral (v22: 0.30 -> 0.60)
+I_MAX = 0.50              # m: max integral (v22 0.60, v23 0.50)
 LEAK_TAU = 5.0            # s: integral bleed when the lanes are not usable
 FILTER_TAU = 1.0          # s
 MAX_CURV = 0.0012         # rad/m
@@ -63,5 +66,8 @@ class H6LaneCenter:
       self.i = float(np.clip(self.i + KI * self.e_f * DT, -I_MAX, I_MAX))
     u = KP * self.e_f + self.i                      # metres to move right
     v = max(v_ego, MIN_V)
-    curv = -2.0 * u / (T_CORRECT ** 2 * v ** 2)     # curvature + = left, so moving right is negative
+    # openpilot's curvature is + to the RIGHT (latcontrol_angle steers with -desired_curvature; on a left lane change
+    # with steeringAngleDeg > 0, model and actuator curvature are < 0 in 99% of samples). v19-v22 had this negated, so
+    # the trim pushed the car away from the centre and its integral ran to the cap -- the v22 left/right wander.
+    curv = 2.0 * u / (T_CORRECT ** 2 * v ** 2)
     return float(np.clip(curv, -MAX_CURV, MAX_CURV))
